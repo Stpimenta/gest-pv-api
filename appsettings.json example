@@ -11,7 +11,10 @@
   "AllowedHosts": "*",
 
   "AmbienteVar":{
-    "jwt": "",
+    "jwtPrivateKey": "",
+    "jwtIssuer": "ibpv-api",
+    "jwtAudience": "ibpv-apps",
+    "internalServiceKey": "",
     "user": "",
     "password":"",
     "pathdataprotection":""

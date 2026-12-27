@@ -1,6 +1,6 @@
 
 
-using System.Text;
+using System.Threading.RateLimiting;
 using c___Api_Example.Application.Mapper;
 using c___Api_Example.Application.Services.ControllersServices;
 using c___Api_Example.Application.Services.ControllersServices.interfaces;
@@ -18,6 +18,7 @@ using c___Api_Example.Repository.Interfaces;
 using c___Api_Example.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -107,7 +108,9 @@ builder.Services.AddDbContext<IbpvDataBaseContext>(options =>
 //injecao do servico de codigos de dizimista
 builder.Services.AddTransient<IServiceGeneratedUserToken,ServiceGeneratedUserToken>();
 
-//injeçao de tokens jwt
+//injeçao de tokens jwt (ES256 + JWKS)
+var jwtKeyProvider = new JwtKeyProvider(configuration);
+builder.Services.AddSingleton(jwtKeyProvider);
 builder.Services.AddTransient<ServiceGenerateToken>();
 
 //Addscoped serve para injeçao de dependencia;
@@ -130,7 +133,7 @@ builder.Services.AddScoped<UserService>();
 //http services
 builder.Services.AddHttpContextAccessor();
 
-//configura a autenticaçao na aplicação /refatorar/
+//configura a autenticaçao na aplicação
 builder.Services.AddAuthentication(x =>
 {
     x.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -142,10 +145,37 @@ builder.Services.AddAuthentication(x =>
     x.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration.GetValue<string>("AmbienteVar:jwt")!)),
-        ValidateIssuer = false,
-        ValidateAudience = false
+        IssuerSigningKey = jwtKeyProvider.SecurityKey,
+        ValidateIssuer = true,
+        ValidIssuer = jwtKeyProvider.Issuer,
+        ValidateAudience = true,
+        ValidAudience = jwtKeyProvider.Audience,
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.FromMinutes(1),
+        ValidAlgorithms = new[] { SecurityAlgorithms.EcdsaSha256 }
     };
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login", httpContext =>
+    {
+        var forwardedFor = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        var clientIp = !string.IsNullOrWhiteSpace(forwardedFor)
+            ? forwardedFor.Split(',')[0].Trim()
+            : httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: clientIp,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
 });
 
 builder.Services.AddScoped<IMinioClient>(sp =>
@@ -187,6 +217,10 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseCors("CorsLiberado");
+
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

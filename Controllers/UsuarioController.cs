@@ -8,7 +8,7 @@ namespace c___Api_Example.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = "root,admin,tesouraria")]
     public class UsuarioController : ControllerBase
     {
         private readonly UserService _usuarioService;
