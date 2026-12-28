@@ -1,14 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Security.Cryptography;
-using System.Threading.Tasks;
 using BCrypt.Net;
 using IbpvDtos;
-using c___Api_Example.data;
 using c___Api_Example.Models;
-using c___Api_Example.repository;
 using c___Api_Example.repository.Interfaces;
+using IbpvDtos.Enums;
 
 namespace c___Api_Example.Application.Services.UserCryptography
 {
@@ -23,11 +18,25 @@ namespace c___Api_Example.Application.Services.UserCryptography
         public async Task<(bool,int)> comparePassUserLogin(LoginDTO credentials)
         {   
             UsuarioModel? user = await _usuarioRepositorio.GetUserByGmail(credentials.gmail);
-            if(user is null)
+            if(user is null || string.IsNullOrWhiteSpace(user.Senha))
             {
                 return (false,0);
             }
-            bool compare = BCrypt.Net.BCrypt.Verify(credentials.senha,user.Senha);
+
+            if(user.Rule == EnumRole.inativo || user.Rule == EnumRole.pending)
+            {
+                return (false,0);
+            }
+
+            bool compare;
+            try
+            {
+                compare = BCrypt.Net.BCrypt.Verify(credentials.senha, user.Senha);
+            }
+            catch (SaltParseException)
+            {
+                return (false,0);
+            }
 
             if(compare)
             {

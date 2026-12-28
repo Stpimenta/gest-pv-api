@@ -11,7 +11,7 @@ namespace c___Api_Example.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = "root,admin,tesouraria")]
     public class PendingUnlockController : ControllerBase
     {
         private readonly PendingUnlockService _pendingUnlockService;

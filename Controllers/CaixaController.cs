@@ -13,7 +13,7 @@ namespace c___Api_Example.Controllers
 {
    [ApiController]
    [Route("api/[controller]")]
-   [Authorize]
+   [Authorize(Roles = "root,admin,tesouraria")]
    public class CaixaController : ControllerBase
    {
         readonly private ICaixaRepositorio _caixaRepositorio;

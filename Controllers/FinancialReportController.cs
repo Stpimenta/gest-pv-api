@@ -6,7 +6,7 @@ namespace c___Api_Example.Controllers;
 
 [ApiController]
 [Route("api/financial-report")]
-[Authorize]
+[Authorize(Roles = "root,admin,tesouraria")]
 public class FinancialReportController : ControllerBase
 {
     private readonly FinancialReportService _financialReportService;

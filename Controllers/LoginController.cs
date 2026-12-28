@@ -6,6 +6,7 @@ using c___Api_Example.repository.Interfaces;
 using c___Api_Example.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace c___Api_Example.Controllers
 {
@@ -32,6 +33,7 @@ namespace c___Api_Example.Controllers
         }
 
         [HttpPost]
+        [EnableRateLimiting("login")]
         public async Task<ActionResult<RespondeLoginDto>> Login ([FromBody] LoginDTO login)
         {
             // if(rootpass is not null && rootuser is not null)
